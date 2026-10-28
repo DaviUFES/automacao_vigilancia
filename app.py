@@ -29,7 +29,6 @@ class AppILPI(ctk.CTk):
         
         self.arquivos_selecionados = []
 
-        # --- LAYOUT ---
         self.label_titulo = ctk.CTkLabel(self, text="Consolidador de Relatórios (ILPI)", font=ctk.CTkFont(size=20, weight="bold"))
         self.label_titulo.pack(pady=(20, 10))
 
@@ -94,7 +93,6 @@ class AppILPI(ctk.CTk):
                 except:
                     df_bruto = pd.read_csv(arquivo, sep=',', encoding='utf-8', header=None)
 
-                # 1. MAPEAMENTO DAS ÂNCORAS
                 try:
                     idx_quedas = df_bruto[df_bruto.iloc[:, 0].astype(str).str.contains('RELATÓRIO DE QUEDAS', case=False, na=False)].index[0]
                     idx_outras_int = df_bruto[df_bruto.iloc[:, 0].astype(str).str.contains('INTERNAÇÃO.*EXCETO POR QUEDA', case=False, na=False)].index[0]
@@ -115,7 +113,6 @@ class AppILPI(ctk.CTk):
 
                 df_final = pd.DataFrame(columns=colunas_finais)
 
-                # 2. EXTRAÇÃO DOS PACIENTES
                 df_pac = df_bruto.iloc[16:idx_quedas].copy()
                 df_pac['CPF_LIMPO'] = padronizar_cpf(df_pac.iloc[:, 2])
                 df_pac = df_pac.dropna(subset=['CPF_LIMPO']) 
@@ -149,7 +146,6 @@ class AppILPI(ctk.CTk):
                 df_final['SINTOMA RESPIRATÓRIO'] = df_pac.iloc[:, 26]
                 df_final['COVID 19'] = df_pac.iloc[:, 27]
 
-                # --- EVENTO SENTINELA ---
                 dados_sentinela = pd.DataFrame()
                 if idx_sentinela is not None and idx_morbidade is not None:
                     df_sent = df_bruto.iloc[idx_sentinela+2 : idx_morbidade].copy()
@@ -173,12 +169,9 @@ class AppILPI(ctk.CTk):
                             
                         dados_sentinela['TIPO DE EVENTO SENTINELA'] = tipos_eventos
                         dados_sentinela['OBSERVAÇÃO SENTINELA'] = obs.replace(r'^\s*|nan', np.nan, regex=True)
-                        
-                        # Correção do NumPy: Drop primeiro, assinala depois
                         dados_sentinela = dados_sentinela.dropna(subset=['TIPO DE EVENTO SENTINELA'])
                         dados_sentinela['EVENTO SENTINELA'] = 'SIM'
 
-                # --- QUEDAS ---
                 df_quedas = df_bruto.iloc[idx_quedas+2 : idx_outras_int].copy()
                 df_quedas['CPF'] = padronizar_cpf(df_quedas.iloc[:, 0])
                 df_quedas = df_quedas.dropna(subset=['CPF'])
@@ -190,5 +183,93 @@ class AppILPI(ctk.CTk):
                 dados_quedas['QUEDA'] = 'SIM'
 
                 int_quedas = df_quedas[df_quedas.iloc[:, 20].astype(str).str.contains('SIM', case=False, na=False)]
-                int_quedas = int_quedas.iloc[:, [0, Com as bibliotecas instaladas, o ambiente está pronto para rodar e compilar a aplicação. Siga a sequência para testar, versionar e gerar o software final.
+                int_quedas = int_quedas.iloc[:, [0, 21, 23, 24, 25]].copy()
+                int_quedas.columns = ['CPF_Bruto', 'LOCAL DA INTERNAÇÃO', 'DATA DA INTERNAÇÃO', 'DATA DA ALTA DA INTERNAÇÃO', 'DIAS DE INTERNAÇÃO']
+                int_quedas['CPF'] = df_quedas.loc[int_quedas.index, 'CPF']
+                int_quedas = int_quedas.drop(columns=['CPF_Bruto'])
+                int_quedas['CAUSA DA INTERNAÇÃO'] = 'Queda'
 
+                df_exceto = df_bruto.iloc[idx_outras_int+2 : idx_ident_mortalidade].copy()
+                df_exceto['CPF'] = padronizar_cpf(df_exceto.iloc[:, 0])
+                df_exceto = df_exceto.dropna(subset=['CPF'])
+
+                int_exceto = df_exceto.iloc[:, [0, 6, 12, 15, 18, 21]].copy()
+                int_exceto.columns = ['CPF_Bruto', 'CAUSA DA INTERNAÇÃO', 'LOCAL DA INTERNAÇÃO', 'DATA DA INTERNAÇÃO', 'DATA DA ALTA DA INTERNAÇÃO', 'DIAS DE INTERNAÇÃO']
+                int_exceto['CPF'] = df_exceto['CPF']
+                int_exceto = int_exceto.drop(columns=['CPF_Bruto'])
+
+                df_internacoes_unidas = pd.concat([int_exceto, int_quedas]).drop_duplicates(subset=['CPF'], keep='first')
+                df_internacoes_unidas['INTERNAÇÃO'] = 'SIM'
+                df_internacoes_unidas['FICOU INTERNADO'] = 'SIM'
+
+                df_obitos = df_bruto.iloc[idx_ident_mortalidade+2 : idx_obs].copy()
+                df_obitos['CPF'] = padronizar_cpf(df_obitos.iloc[:, 0])
+                df_obitos = df_obitos.dropna(subset=['CPF'])
+
+                dados_obitos = df_obitos.iloc[:, [0, 9, 11, 15, 22]].copy()
+                dados_obitos.columns = ['CPF_Bruto', 'DATA ÓBITO', 'CAUSA DA MORTE', 'LOCAL DO ÓBITO', 'FICOU INTERNADO']
+                dados_obitos['CPF'] = df_obitos['CPF']
+                dados_obitos = dados_obitos.drop(columns=['CPF_Bruto'])
+                
+                dados_obitos['LOCAL DO ÓBITO'] = dados_obitos['LOCAL DO ÓBITO'].replace(r'^\s*$', np.nan, regex=True).astype(str).str.strip()
+                dados_obitos['LOCAL DO ÓBITO'] = dados_obitos['LOCAL DO ÓBITO'].replace('nan', np.nan)
+                dados_obitos['ÓBITO'] = 'SIM'
+
+                df_final['CPF'] = padronizar_cpf(df_final['CPF'])
+                df_final.set_index('CPF', inplace=True)
+                
+                if not dados_sentinela.empty:
+                    dados_sentinela.set_index('CPF', inplace=True)
+                    df_final.update(dados_sentinela)
+
+                if not dados_quedas.empty:
+                    dados_quedas.set_index('CPF', inplace=True)
+                    df_final.update(dados_quedas)
+
+                if not df_internacoes_unidas.empty:
+                    df_internacoes_unidas.set_index('CPF', inplace=True)
+                    df_final.update(df_internacoes_unidas)
+
+                if not dados_obitos.empty:
+                    dados_obitos.set_index('CPF', inplace=True)
+                    df_final.update(dados_obitos)
+
+                df_final.reset_index(inplace=True)
+                
+                df_final['EVENTO SENTINELA'] = df_final['EVENTO SENTINELA'].fillna('NÃO')
+                df_final['INTERNAÇÃO'] = df_final['INTERNAÇÃO'].fillna('NÃO')
+                df_final['FICOU INTERNADO'] = df_final['FICOU INTERNADO'].fillna('NÃO')
+                df_final['ÓBITO'] = df_final['ÓBITO'].fillna('NÃO')
+
+                df_final['ILPI'] = ilpi
+                df_final['Responsável'] = responsavel
+                df_final['DATA'] = mes
+                df_final['N° RESIDENTES'] = n_res
+                df_final['DATA ATUAL'] = datetime.today().strftime('%d/%m/%Y')
+
+                tabelas_limpas.append(df_final)
+
+            if tabelas_limpas:
+                mestre = pd.concat(tabelas_limpas, ignore_index=True)
+                mestre['Nº'] = range(1, len(mestre) + 1)
+                mestre = mestre.fillna("")
+                mestre.to_csv(local_salvar, index=False, sep=';', encoding='latin1')
+                
+                messagebox.showinfo("Sucesso!", f"Processamento concluído com sucesso!\n\nForam processados {len(mestre)} pacientes.")
+                
+                self.arquivos_selecionados = []
+                self.textbox_arquivos.configure(state="normal")
+                self.textbox_arquivos.delete("1.0", "end")
+                self.textbox_arquivos.configure(state="disabled")
+                self.btn_processar.configure(state="disabled")
+
+            else:
+                messagebox.showwarning("Aviso", "Nenhuma tabela pôde ser processada. Verifique as planilhas selecionadas.")
+
+        except Exception as e:
+            messagebox.showerror("Erro de Processamento", f"Ocorreu um erro:\n{str(e)}")
+
+
+if __name__ == "__main__":
+    app = AppILPI()
+    app.mainloop()
