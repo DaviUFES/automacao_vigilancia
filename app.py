@@ -74,7 +74,7 @@ class AppILPI(ctk.CTk):
             colunas_finais = [
                 'Nº', 'ILPI', 'Responsável', 'DATA', 'N° RESIDENTES', 'NOME', 'CPF',
                 'DATA ATUAL', 'DATA DE NASCIMENTO', 'SEXO', 'IDADE','GRAU DE DEPENDENCIA', 'CADASTRO NA UBS',
-                'DATA IVCF', 'VALOR IVCF20', 'ACAMADO', 'ÚLCERA PRESSÃO', 'DIARREIA', 'DESIDRATAÇÃO',
+                'DATA IVCF', 'ANO IVCF', 'VALOR IVCF20', 'ACAMADO', 'ÚLCERA PRESSÃO', 'DIARREIA', 'DESIDRATAÇÃO',
                 'DESNUTRIÇÃO', 'ESCABIOSE', 'HAS', 'DM', 'DRC', 'DRC(OUTROS)', 'NEOPLASIA', 'NEOPLASIA(OUTROS)',
                 'NEUROLOGICA', 'NEUROLOGICA(OUTROS)', 'TRANSTORNOS MENTAIS', 'TRANSTORNOS MENTAIS(OUTROS)',
                 'SINTOMA RESPIRATÓRIO', 'COVID 19', 
@@ -126,6 +126,7 @@ class AppILPI(ctk.CTk):
                 df_final['IDADE'] = df_pac.iloc[:, 5]
                 df_final['CADASTRO NA UBS'] = df_pac.iloc[:, 6]
                 df_final['DATA IVCF'] = df_pac.iloc[:, 7]
+                df_final['ANO IVCF'] = pd.to_datetime(df_final['DATA IVCF'], dayfirst=True, errors='coerce').dt.strftime('%Y')
                 df_final['VALOR IVCF20'] = df_pac.iloc[:, 8]
                 df_final['ACAMADO'] = df_pac.iloc[:, 9]
                 df_final['ÚLCERA PRESSÃO'] = df_pac.iloc[:, 10]
@@ -216,13 +217,16 @@ class AppILPI(ctk.CTk):
                 dados_obitos['ÓBITO'] = 'SIM'
 
                 df_final['CPF'] = padronizar_cpf(df_final['CPF'])
+                df_final = df_final.drop_duplicates(subset=['CPF'], keep='first')
                 df_final.set_index('CPF', inplace=True)
                 
                 if not dados_sentinela.empty:
+                    dados_sentinela = dados_sentinela.drop_duplicates(subset=['CPF'], keep='first')
                     dados_sentinela.set_index('CPF', inplace=True)
                     df_final.update(dados_sentinela)
 
                 if not dados_quedas.empty:
+                    dados_quedas = dados_quedas.drop_duplicates(subset=['CPF'], keep='first')
                     dados_quedas.set_index('CPF', inplace=True)
                     df_final.update(dados_quedas)
 
@@ -231,6 +235,7 @@ class AppILPI(ctk.CTk):
                     df_final.update(df_internacoes_unidas)
 
                 if not dados_obitos.empty:
+                    dados_obitos = dados_obitos.drop_duplicates(subset=['CPF'], keep='first')
                     dados_obitos.set_index('CPF', inplace=True)
                     df_final.update(dados_obitos)
 
