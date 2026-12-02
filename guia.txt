@@ -1,1 +1,3 @@
 python -m PyInstaller --noconsole --onefile app.py
+
+# Após o processamento, o arquivo executável estará dentro da pasta "dist"
